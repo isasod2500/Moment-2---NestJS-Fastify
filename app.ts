@@ -5,11 +5,19 @@ import fastifyStatic from '@fastify/static';
 import { ObjectId } from 'mongodb';
 import path from 'node:path';
 import 'dotenv/config';
+import fastifyCors from '@fastify/cors';
 
 
 const server = fastify({
     logger: true
 });
+
+server.register(fastifyCors, {
+    origin: [
+        'http://localhost:5173'
+    ],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE' ]
+})
 
 
 
@@ -113,7 +121,7 @@ server.get<{ Params: { id: string } }>(
     }
 );
 
-//Lägg till ett nytt underverk
+
 server.post<{ Body: Wonder }>('/api/wonder', async (request, reply) => {
     try {
         const { name, country, year, era, survived } = request.body;
