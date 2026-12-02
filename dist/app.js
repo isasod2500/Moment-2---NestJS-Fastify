@@ -1,0 +1,221 @@
+import fastify from 'fastify';
+import fastifyMongodb from '@fastify/mongodb';
+import fastifyStatic from '@fastify/static';
+import { ObjectId } from 'mongodb';
+import path from 'node:path';
+import 'dotenv/config';
+import fastifyCors from '@fastify/cors';
+const server = fastify({
+    logger: true
+});
+server.register(fastifyCors, {
+    origin: [
+        'http://localhost:5173'
+    ],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
+});
+const uri = process.env.DATABASE_URI;
+if (!uri) {
+    throw new Error(`Database uri not found`);
+}
+// Registrera MongoDB-pluginet
+server.register(fastifyMongodb, {
+    forceClose: true,
+    url: uri,
+    database: 'test'
+});
+// Servera HTML, CSS och JavaScript
+server.register(fastifyStatic, {
+    root: path.join(process.cwd(), 'public'),
+    prefix: '/'
+});
+// Hämta collection
+function getWonders() {
+    return server.mongo.db.collection('wonders');
+}
+// Hämta alla underverk
+server.get('/api/wonder', async (request, reply) => {
+    try {
+        const wonders = await getWonders().find({}).toArray();
+        return {
+            success: true,
+            data: wonders
+        };
+    }
+    catch (err) {
+        request.log.error(err);
+        return reply.code(500).send({
+            success: false,
+            message: 'Could not fetch wonders'
+        });
+    }
+});
+server.get("/api/wonder/:id", async (request, reply) => {
+    try {
+        const { id } = request.params;
+        if (!ObjectId.isValid(id)) {
+            return reply.code(400).send({
+                success: false,
+                message: "Invalid wonder ID"
+            });
+        }
+        const wonder = await server.mongo.db
+            .collection("wonders")
+            .findOne({ _id: new ObjectId(id) });
+        if (!wonder) {
+            return reply.code(404).send({
+                success: false,
+                message: "Wonder not found"
+            });
+        }
+        return reply.send({
+            success: true,
+            data: wonder
+        });
+    }
+    catch (err) {
+        request.log.error(err);
+        return reply.code(500).send({
+            success: false,
+            message: "Could not fetch wonder"
+        });
+    }
+});
+server.post('/api/wonder', async (request, reply) => {
+    try {
+        const { name, country, year, era, survived } = request.body;
+        if (typeof name !== 'string' || !name.trim() ||
+            typeof country !== 'string' || !country.trim() ||
+            !Number.isInteger(year) || year <= 0 ||
+            typeof survived !== "boolean" ||
+            typeof era !== "string" || !["BC", "AD"].includes(era)) {
+            return reply.code(400).send({
+                success: false,
+                message: 'All fields are required'
+            });
+        }
+        const newWonder = {
+            name: name.trim(),
+            country: country.trim(),
+            year,
+            era,
+            survived
+        };
+        const result = await getWonders().insertOne(newWonder);
+        return reply.code(201).send({
+            success: true,
+            data: {
+                _id: result.insertedId,
+                ...newWonder
+            }
+        });
+    }
+    catch (err) {
+        request.log.error(err);
+        return reply.code(500).send({
+            success: false,
+            message: 'Could not save wonder'
+        });
+    }
+});
+//Uppdatera ett befintligt underverk
+server.put('/api/wonder/:id', async (request, reply) => {
+    try {
+        const { id } = request.params;
+        const { name, country, year, era, survived } = request.body;
+        if (!ObjectId.isValid(id)) {
+            return reply.code(400).send({
+                success: false,
+                message: 'Invalid wonder ID'
+            });
+        }
+        if (typeof name !== 'string' || !name.trim() ||
+            typeof country !== 'string' || !country.trim() ||
+            !Number.isInteger(year) || year <= 0 ||
+            typeof survived !== "boolean" ||
+            typeof era !== "string" || !["BC", "AD"].includes(era)) {
+            return reply.code(400).send({
+                success: false,
+                message: 'All fields are required'
+            });
+        }
+        const result = await getWonders().updateOne({ _id: new ObjectId(id) }, {
+            $set: {
+                name: name.trim(),
+                country: country.trim(),
+                year,
+                era,
+                survived
+            }
+        });
+        if (result.matchedCount === 0) {
+            return reply.code(404).send({
+                success: false,
+                message: 'Wonder not found'
+            });
+        }
+        return {
+            success: true,
+            message: 'Wonder updated'
+        };
+    }
+    catch (err) {
+        request.log.error(err);
+        return reply.code(500).send({
+            success: false,
+            message: 'Could not update wonder'
+        });
+    }
+});
+//Ta bort ett underverk
+server.delete('/api/wonder/:id', async (request, reply) => {
+    try {
+        const { id } = request.params;
+        if (!ObjectId.isValid(id)) {
+            return reply.code(400).send({
+                success: false,
+                message: 'Invalid wonder ID'
+            });
+        }
+        const result = await getWonders().deleteOne({
+            _id: new ObjectId(id)
+        });
+        if (result.deletedCount === 0) {
+            return reply.code(404).send({
+                success: false,
+                message: 'Wonder not found'
+            });
+        }
+        return {
+            success: true,
+            message: 'Wonder deleted'
+        };
+    }
+    catch (err) {
+        request.log.error(err);
+        return reply.code(500).send({
+            success: false,
+            message: 'Could not delete wonder'
+        });
+    }
+});
+// Starta servern
+async function start() {
+    try {
+        await server.listen({ port: 8080, host: '0.0.0.0' });
+    }
+    catch (err) {
+        server.log.error(err);
+        process.exit(1);
+    }
+}
+server.addHook('onReady', async () => {
+    const db = server.mongo.db;
+    if (!db) {
+        throw new Error('MongoDB database is not available');
+    }
+    await db.command({ ping: 1 });
+    server.log.info('MongoDB connection successful!');
+});
+start();
+//# sourceMappingURL=app.js.map
