@@ -15,7 +15,7 @@ const server = fastify({
 server.register(fastifyCors, {
     origin: [
         'http://localhost:5173',
-        'https://vue-wonders.netlify.app/'
+        'https://vue-wonders.netlify.app'
     ],
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE' ]
 })
