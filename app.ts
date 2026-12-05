@@ -28,6 +28,7 @@ interface Wonder {
     year: number;
     era: "BC" | "AD";
     survived: boolean;
+    image: string;
 }
 
 
@@ -125,14 +126,15 @@ server.get<{ Params: { id: string } }>(
 
 server.post<{ Body: Wonder }>('/api/wonder', async (request, reply) => {
     try {
-        const { name, country, year, era, survived } = request.body;
+        const { name, country, year, era, survived, image } = request.body;
 
         if (
             typeof name !== 'string' || !name.trim() ||
             typeof country !== 'string' || !country.trim() ||
             !Number.isInteger(year) || year <= 0 ||
             typeof survived !== "boolean" ||
-            typeof era !== "string" || !["BC", "AD"].includes(era)
+            typeof era !== "string" || !["BC", "AD"].includes(era) ||
+            typeof image !== "string" || !image.trim()
         ) {
             return reply.code(400).send({
                 success: false,
@@ -145,7 +147,8 @@ server.post<{ Body: Wonder }>('/api/wonder', async (request, reply) => {
             country: country.trim(),
             year,
             era,
-            survived
+            survived,
+            image: image.trim()
         };
 
         const result = await getWonders().insertOne(newWonder)
@@ -175,7 +178,7 @@ server.put<{
 }>('/api/wonder/:id', async (request, reply) => {
     try {
         const { id } = request.params;
-        const { name, country, year, era, survived } = request.body;
+        const { name, country, year, era, survived, image } = request.body;
 
         if (!ObjectId.isValid(id)) {
             return reply.code(400).send({
@@ -189,7 +192,8 @@ server.put<{
             typeof country !== 'string' || !country.trim() ||
             !Number.isInteger(year) || year <= 0 ||
             typeof survived !== "boolean" ||
-            typeof era !== "string" || !["BC", "AD"].includes(era)
+            typeof era !== "string" || !["BC", "AD"].includes(era) ||
+            typeof image !== "string" || !image.trim()
         ) {
             return reply.code(400).send({
                 success: false,
@@ -205,7 +209,8 @@ server.put<{
                     country: country.trim(),
                     year,
                     era,
-                    survived
+                    survived,
+                    image: image.trim()
                 }
             }
         );
